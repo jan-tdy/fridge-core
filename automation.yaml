@@ -346,18 +346,23 @@ actions:
       # manual correction to one field (see the repeat loop below) doesn't
       # require touching the others. Error replies are handled above; other
       # lines that don't start with "-" and unrecognized fields are skipped.
+      # Every value is stripped of "[[" / "]]" before use: these fields get
+      # embedded verbatim into the description's own [[marker:...]] syntax
+      # below, and the AI's reply is effectively untrusted (it's derived from
+      # photo contents), so an unescaped "]]"/"[[" in a value could close a
+      # marker early and forge/corrupt others.
       fridge_items: >-
         {% set ns = namespace(items=[]) %}
         {% for raw_line in sum_fridge.data.split('\n') %}
           {% set line = raw_line.strip() %}
           {% if line.startswith('-') %}
             {% set all_parts = line[1:].strip().split(';') %}
-            {% set name = all_parts[0] | trim %}
+            {% set name = all_parts[0] | trim | replace('[[', '') | replace(']]', '') %}
             {% set ns2 = namespace(qty='', condition='', confidence='', note='', box='') %}
             {% for p in all_parts[1:] %}
               {% set pt = p.strip() %}
               {% set key = (pt.split(':', 1)[0].strip().lower() if ':' in pt else '') %}
-              {% set val = (pt.split(':', 1)[1].strip() if ':' in pt else '') %}
+              {% set val = (pt.split(':', 1)[1].strip() | replace('[[', '') | replace(']]', '') if ':' in pt else '') %}
               {% if key == 'qty' and val.lower() != 'none' %}
                 {% set ns2.qty = val %}
               {% elif key == 'condition' and val.lower() != 'none' %}
