@@ -33,6 +33,12 @@ blueprint:
           max: 30
           step: 1
           mode: box
+    digest:
+      name: Send a single digest
+      description: Combine matching items into one notification instead of one notification per item.
+      default: true
+      selector:
+        boolean: {}
 
 trigger:
   - platform: time
@@ -41,6 +47,7 @@ trigger:
 variables:
   todo_entity: !input todo_list
   lead_days: !input lead_days
+  digest_enabled: !input digest
 
 actions:
   - action: todo.get_items
@@ -59,31 +66,50 @@ actions:
               and todo_response[todo_entity]['items'] is defined
            else [] }}
 
-  - repeat:
-      for_each: "{{ fridge_items }}"
-      sequence:
-        - if:
-            - condition: template
-              value_template: >-
-                {% if repeat.item.due is defined and repeat.item.due %}
-                  {% set due = as_datetime(repeat.item.due, default=none) %}
-                  {{ due is not none
-                     and due.date() <= (now().date() + timedelta(days=lead_days | int(0))) }}
-                {% else %}
-                  false
-                {% endif %}
-          then:
-            - action: notify.send_message
-              target:
-                entity_id: !input notify_target
-              data:
-                title: Fridge expiry reminder
-                message: >-
-                  {% set due = as_datetime(repeat.item.due, default=none) %}
-                  {% if due.date() < now().date() %}
-                    OVERDUE: {{ repeat.item.summary }} (due {{ due.date() }})
-                  {% else %}
-                    {{ repeat.item.summary }} is due {{ due.date() }}
-                  {% endif %}
+  - variables:
+      due_messages: >-
+        {% set ns = namespace(messages=[]) %}
+        {% for item in fridge_items %}
+          {% if item.due is defined and item.due %}
+            {% set due = as_datetime(item.due, default=none) %}
+            {% if due is not none
+                  and due.date() <= (now().date() + timedelta(days=lead_days | int(0))) %}
+              {% set label = 'OVERDUE: ' if due.date() < now().date() else '' %}
+              {% set summary = item.summary | default('Untitled item') %}
+              {% set ns.messages = ns.messages + [label ~ summary ~ ' (due ' ~ due.date() ~ ')'] %}
+            {% endif %}
+          {% endif %}
+        {% endfor %}
+        {{ ns.messages }}
+
+  - if:
+      - condition: template
+        value_template: "{{ due_messages | length > 0 }}"
+    then:
+      - choose:
+          - conditions:
+              - condition: template
+                value_template: "{{ digest_enabled }}"
+            sequence:
+              - action: notify.send_message
+                target:
+                  entity_id: !input notify_target
+                data:
+                  title: Fridge expiry reminder
+                  message: "{{ due_messages | join('\\n') }}"
+          - conditions:
+              - condition: template
+                value_template: "{{ not digest_enabled }}"
+            sequence:
+              - repeat:
+                  for_each: "{{ due_messages }}"
+                  sequence:
+                    - action: notify.send_message
+                      target:
+                        entity_id: !input notify_target
+                      data:
+                        title: Fridge expiry reminder
+                        message: "{{ repeat.item }}"
+
 
 mode: single
