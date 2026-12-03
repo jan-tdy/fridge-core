@@ -96,7 +96,7 @@ actions:
                   entity_id: !input notify_target
                 data:
                   title: Fridge expiry reminder
-                  message: "{{ due_messages | join('\\n') }}"
+                  message: "{{ due_messages | join('; ') }}"
           - conditions:
               - condition: template
                 value_template: "{{ not digest_enabled }}"
