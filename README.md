@@ -84,10 +84,11 @@ Import the optional expiry reminder blueprint:
 
 [![Import Fridge Expiry Reminder blueprint](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Fjan-tdy%2Ffridge-core%2Fblob%2Fmain%2Fexpiry-reminder.yaml)
 
-The expiry reminder runs daily at the configured time. It sends one message
-for each active To-Do item due today, overdue, or due within the configured
-lead time. Select a `notify` entity that supports Home Assistant's
-`notify.send_message` action.
+The expiry reminder runs daily at the configured time and defaults to
+sending one digest with all active To-Do items due today, overdue, or due
+within the configured lead time. Set the blueprint's **Send a single digest**
+option to off to receive one message per item instead. Select a `notify`
+entity that supports Home Assistant's `notify.send_message` action.
 
 fridge-card's **Save** and ◀ ▶ **Latest** controls let you keep a copy of
 the current photo and browse back through previously saved ones. This
