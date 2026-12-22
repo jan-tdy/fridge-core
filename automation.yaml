@@ -403,22 +403,26 @@ actions:
               {{ existing_desc | regex_findall('\[\[box:[0-9.]+,[0-9.]+,[0-9.]+,[0-9.]+,m(?:,\d{4}-\d{2}-\d{2})?\]\]') }}
             preserved_flags: >-
               {{ existing_desc | regex_findall('\[\[(?:sidedoor|freezer):1\]\]') }}
-            preserved_brand_raw: >-
-              {{ existing_desc | regex_replace('.*(\[\[brand:[^\]]*\]\]).*', '\\1') }}
-            preserved_brand: '{{ preserved_brand_raw if preserved_brand_raw != existing_desc else "" }}'
+            # regex_findall (not regex_replace): `.` doesn't match newlines, so a
+            # multi-line manual note in the description would leave stray text
+            # in a regex_replace result and corrupt the carried-forward markers.
+            # `[^\]]*` does match newlines, so findall is newline-safe.
+            preserved_brand_list: >-
+              {{ existing_desc | regex_findall('\[\[brand:[^\]]*\]\]') }}
+            preserved_brand: '{{ preserved_brand_list | first | default("") }}'
             # Quantity/condition/note each carry the same idea as the box:
             # a "...m" marker key means it was edited on fridge-card, so it's
             # kept as-is; otherwise the AI's fresh value for this scan is
             # used. Confidence is always the AI's own latest estimate.
-            qtym_raw: >-
-              {{ existing_desc | regex_replace('.*\[\[qtym:([^\]]*)\]\].*', '\\1') }}
-            qtym: '{{ qtym_raw if qtym_raw != existing_desc else none }}'
-            condm_raw: >-
-              {{ existing_desc | regex_replace('.*\[\[condm:([^\]]*)\]\].*', '\\1') }}
-            condm: '{{ condm_raw if condm_raw != existing_desc else none }}'
-            notem_raw: >-
-              {{ existing_desc | regex_replace('.*\[\[notem:([^\]]*)\]\].*', '\\1') }}
-            notem: '{{ notem_raw if notem_raw != existing_desc else none }}'
+            qtym_list: >-
+              {{ existing_desc | regex_findall('\[\[qtym:([^\]]*)\]\]') }}
+            qtym: '{{ qtym_list | first if qtym_list else none }}'
+            condm_list: >-
+              {{ existing_desc | regex_findall('\[\[condm:([^\]]*)\]\]') }}
+            condm: '{{ condm_list | first if condm_list else none }}'
+            notem_list: >-
+              {{ existing_desc | regex_findall('\[\[notem:([^\]]*)\]\]') }}
+            notem: '{{ notem_list | first if notem_list else none }}'
             qty_marker: >-
               {{ ('[[qtym:' ~ qtym ~ ']]') if qtym is not none else (('[[qty:' ~ repeat.item.qty ~ ']]') if repeat.item.qty else '') }}
             cond_marker: >-
