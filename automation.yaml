@@ -130,6 +130,7 @@ actions:
       ai_detection_enabled: !input ai_detection_enabled
       scan_status_entity: !input scan_status_entity
       last_scan_entity: !input last_scan_entity
+      camera_entity: !input camera_feed
 
   - if:
       - condition: template
@@ -148,7 +149,35 @@ actions:
 
   - delay: !input photo_delay
 
+  # Home Assistant scripts have no try/finally, so anything that aborts the
+  # run between light.turn_on above and light.turn_off below would leave the
+  # fridge light on. Bail out explicitly (light off + status) when the camera
+  # is unavailable, and let a failing snapshot continue (continue_on_error)
+  # so the run still reaches light.turn_off below.
+  - if:
+      - condition: template
+        value_template: >-
+          {{ states(camera_entity) in ['unavailable', 'unknown'] }}
+    then:
+      - action: light.turn_off
+        continue_on_error: true
+        target:
+          entity_id: !input flashlight
+      - if:
+          - condition: template
+            value_template: '{{ scan_status_entity != "" }}'
+        then:
+          - action: input_text.set_value
+            continue_on_error: true
+            target:
+              entity_id: "{{ scan_status_entity }}"
+            data:
+              value: "Scan failed: camera snapshot"
+      - stop: "Camera unavailable"
+        error: false
+
   - action: camera.snapshot
+    continue_on_error: true
     target:
       entity_id: !input camera_feed
     data:
@@ -159,6 +188,7 @@ actions:
         value_template: '{{ scan_status_entity != "" }}'
     then:
       - action: input_text.set_value
+        continue_on_error: true
         target:
           entity_id: "{{ scan_status_entity }}"
         data:
